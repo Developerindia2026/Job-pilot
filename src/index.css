@@ -1,0 +1,137 @@
+@import 'tailwindcss';
+
+@custom-variant pin (@media (min-width: 1024px) and (min-height: 640px));
+
+/* `light:` variant, for the few places that need a light-only style, e.g. class="light:bg-ink-900" */
+@custom-variant light (&:where(.light, .light *));
+
+@theme {
+  --color-ink-950: #05060f; /* page background */
+  --color-ink-900: #0b0d1a; /* cards, sidebar */
+  --color-ink-800: #151829; /* inputs, menus */
+  --color-brand-blue: #1e7bff;
+  --color-brand-violet: #7c3aed;
+  --color-always-white: #ffffff; /* stays white in both themes (e.g. switch knobs) */
+
+  /* Dashboard animations: use as class="animate-page" / "animate-flyout" */
+  --animate-page: page-in 0.35s ease-out both;
+  --animate-flyout: flyout-in 0.15s ease-out both;
+
+  @keyframes page-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes flyout-in {
+    from { opacity: 0; transform: translateX(-6px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page, .animate-flyout { animation: none; }
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink-950);
+}
+
+/* ==========================================================================
+   LIGHT THEME
+   Dark is the default. <ThemeToggle /> adds class="light" to <html>.
+
+   How it works: every Tailwind color class reads a CSS variable
+   (text-white -> var(--color-white)). In light mode we change what those
+   variables mean, so the SAME classes show light-theme colors:
+     "white"  -> dark text   (headings, borders like border-white/10 become dark lines)
+     slate-*  -> darker greys (body text stays readable on a light page)
+     ink-*    -> light backgrounds
+     light accent shades (violet-300, emerald-400, …) -> deeper shades
+   ========================================================================== */
+:root { color-scheme: dark; }
+
+:root.light {
+  color-scheme: light;
+
+  --color-white: #0f1222;
+  --color-ink-950: #f5f6fa;
+  --color-ink-900: #ffffff;
+  --color-ink-800: #eef0f5;
+
+  --color-slate-200: #334155;
+  --color-slate-300: #475569;
+  --color-slate-400: #5b6779;
+  --color-slate-500: #6b7689;
+  --color-slate-600: #94a0b2;
+
+  --color-indigo-100: #3730a3;
+  --color-indigo-200: #4338ca;
+  --color-indigo-300: #4f46e5;
+  --color-indigo-400: #4f46e5;
+  --color-indigo-950: #c7cbe4; /* used for soft shadows */
+  --color-violet-300: #7c3aed;
+  --color-violet-400: #7c3aed;
+  --color-fuchsia-400: #c026d3;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #059669;
+  --color-amber-300: #b45309;
+  --color-amber-400: #d97706;
+  --color-rose-300: #be123c;
+  --color-rose-400: #e11d48;
+  --color-sky-300: #0369a1;
+}
+
+/* Parts that stay dark in both themes (add class="stay-dark"):
+   put every variable above back to its dark-theme value */
+:root.light .stay-dark {
+  color-scheme: dark;
+
+  --color-white: #fff;
+  --color-ink-950: #05060f;
+  --color-ink-900: #0b0d1a;
+  --color-ink-800: #151829;
+
+  --color-slate-200: oklch(92.9% 0.013 255.508);
+  --color-slate-300: oklch(86.9% 0.022 252.894);
+  --color-slate-400: oklch(70.4% 0.04 256.788);
+  --color-slate-500: oklch(55.4% 0.046 257.417);
+  --color-slate-600: oklch(44.6% 0.043 257.281);
+
+  --color-indigo-100: oklch(93% 0.034 272.788);
+  --color-indigo-200: oklch(87% 0.065 274.039);
+  --color-indigo-300: oklch(78.5% 0.115 274.713);
+  --color-indigo-400: oklch(67.3% 0.182 276.935);
+  --color-indigo-950: oklch(25.7% 0.09 281.288);
+  --color-violet-300: oklch(81.1% 0.111 293.571);
+  --color-violet-400: oklch(70.2% 0.183 293.541);
+  --color-fuchsia-400: oklch(74% 0.238 322.16);
+  --color-emerald-300: oklch(84.5% 0.143 164.978);
+  --color-emerald-400: oklch(76.5% 0.177 163.223);
+  --color-amber-300: oklch(87.9% 0.169 91.605);
+  --color-amber-400: oklch(82.8% 0.189 84.429);
+  --color-rose-300: oklch(81% 0.117 11.638);
+  --color-rose-400: oklch(71.2% 0.194 13.428);
+  --color-sky-300: oklch(82.8% 0.111 230.318);
+}
+
+/* Text on brand gradients (buttons, badges, avatars) stays white in light mode.
+   Inside @layer base, so a text color class on the element still wins. */
+@layer base {
+  :root.light :where(.bg-brand, [class~='from-indigo-600'], [class~='from-indigo-500']) {
+    --color-white: #fff;
+    color: #fff;
+  }
+
+  /* text inside a stay-dark area that has no color class of its own */
+  :root.light .stay-dark {
+    color: #fff;
+  }
+}
+
+/* Smooth color fade while switching themes (the class is on <html> for 300ms only) */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, fill 0.3s ease !important;
+}
