@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, MailCheck, Quote } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Eye, EyeOff, Quote } from 'lucide-react';
 import logo from '../../assets/logo-mark-opt.png';
 import ThemeToggle from '../ThemeToggle';
 import dashboardImg from '../../assets/dashboard-ui-opt.jpg';
@@ -8,12 +8,8 @@ import dashboardImg from '../../assets/dashboard-ui-opt.jpg';
   LOGIN PAGE (UI only, no backend)
 
   Same layout as the signup page: form on the left, showcase on the right.
-  The form has 2 steps:
-    step "login" -> email + password
-    step "otp"   -> 6-digit code sent to the user's email
+  The form asks only for email + password (no OTP on login).
 */
-
-const OTP_LENGTH = 6;
 
 /* ---------- Reusable class names ---------- */
 const labelClass = 'mb-1.5 block text-sm font-medium text-slate-300';
@@ -23,51 +19,14 @@ const primaryButtonClass =
   'btn-shine group flex w-full items-center justify-center gap-2 rounded-lg bg-linear-to-r from-indigo-600 via-violet-600 to-fuchsia-600 py-3 text-sm font-semibold shadow-lg shadow-violet-600/25 transition hover:-translate-y-0.5 hover:shadow-violet-600/40 active:translate-y-0';
 
 export default function Login() {
-  const [step, setStep] = useState<'login' | 'otp'>('login');
-
-  // Step 1
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // Step 2: one digit per box
-  const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
-  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
-
-  // Step 1 submit: UI only, go to OTP step
+  // Submit: UI only for now (no login API yet)
   function handleLogin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setStep('otp');
-  }
-
-  // Step 2 submit: UI only
-  function handleVerify(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    console.log({ email, otp: otp.join('') });
-  }
-
-  // Type a digit -> save it and jump to the next box
-  function handleOtpChange(index: number, value: string) {
-    const digit = value.replace(/\D/g, '').slice(-1);
-    const newOtp = [...otp];
-    newOtp[index] = digit;
-    setOtp(newOtp);
-    if (digit && index < OTP_LENGTH - 1) otpRefs.current[index + 1]?.focus();
-  }
-
-  // Backspace on an empty box -> go to the previous box
-  function handleOtpKeyDown(index: number, e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) otpRefs.current[index - 1]?.focus();
-  }
-
-  // Paste "123456" -> fill all boxes
-  function handleOtpPaste(e: React.ClipboardEvent<HTMLInputElement>) {
-    e.preventDefault();
-    const digits = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LENGTH);
-    const newOtp = Array(OTP_LENGTH).fill('');
-    digits.split('').forEach((d, i) => (newOtp[i] = d));
-    setOtp(newOtp);
-    otpRefs.current[Math.min(digits.length, OTP_LENGTH - 1)]?.focus();
+    console.log('[Login] submit', { email });
   }
 
   return (
@@ -83,130 +42,65 @@ export default function Login() {
         </div>
 
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          {/* ---------- STEP 1: email + password ---------- */}
-          {step === 'login' && (
-            <div key="login">
-              <div className="fade-up" style={{ animationDelay: '0.05s' }}>
-                <h1 className="text-2xl font-bold sm:text-3xl">Welcome back</h1>
-                <p className="mt-2 text-sm text-slate-400">Log in to see your job matches.</p>
-              </div>
+          <div className="fade-up" style={{ animationDelay: '0.05s' }}>
+            <h1 className="text-2xl font-bold sm:text-3xl">Welcome back</h1>
+            <p className="mt-2 text-sm text-slate-400">Log in to see your job matches.</p>
+          </div>
 
-              <form onSubmit={handleLogin} className="mt-8 space-y-4">
-                {/* Email */}
-                <div className="fade-up" style={{ animationDelay: '0.2s' }}>
-                  <label htmlFor="email" className={labelClass}>Email</label>
-                  <input
-                    id="email"
-                    type="email"
-                    placeholder="you@example.com"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className={inputClass}
-                    required
-                  />
-                </div>
-
-                {/* Password */}
-                <div className="fade-up" style={{ animationDelay: '0.25s' }}>
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <label htmlFor="password" className="text-sm font-medium text-slate-300">Password</label>
-                    <a href="#" className="text-xs font-medium text-violet-400 hover:text-white">Forgot password?</a>
-                  </div>
-                  <div className="relative">
-                    <input
-                      id="password"
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="Enter your password"
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className={`${inputClass} pr-11`}
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 transition hover:text-white"
-                    >
-                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                    </button>
-                  </div>
-                </div>
-
-                <button type="submit" className={`fade-up ${primaryButtonClass}`} style={{ animationDelay: '0.3s' }}>
-                  Continue
-                  <ArrowRight size={16} className="transition group-hover:translate-x-1" />
-                </button>
-              </form>
-
-              <p className="fade-up mt-6 text-center text-sm text-slate-400" style={{ animationDelay: '0.35s' }}>
-                Don&apos;t have an account?{' '}
-                <a href="/signup" className="font-semibold text-violet-400 transition hover:text-white">Sign up</a>
-              </p>
+          <form onSubmit={handleLogin} className="mt-8 space-y-4">
+            {/* Email */}
+            <div className="fade-up" style={{ animationDelay: '0.2s' }}>
+              <label htmlFor="email" className={labelClass}>Email</label>
+              <input
+                id="email"
+                type="email"
+                placeholder="you@example.com"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={inputClass}
+                required
+              />
             </div>
-          )}
 
-          {/* ---------- STEP 2: OTP ---------- */}
-          {step === 'otp' && (
-            <div key="otp">
-              <button
-                type="button"
-                onClick={() => setStep('login')}
-                className="fade-up mb-8 flex items-center gap-1.5 text-sm text-slate-400 transition hover:text-white"
-              >
-                <ArrowLeft size={16} /> Back
-              </button>
-
-              <div className="fade-up" style={{ animationDelay: '0.05s' }}>
-                <span className="pop mb-5 flex size-12 items-center justify-center rounded-xl bg-linear-to-br from-indigo-600 to-fuchsia-600 shadow-lg shadow-violet-600/30">
-                  <MailCheck size={22} />
-                </span>
-                <h1 className="text-2xl font-bold sm:text-3xl">Check your email</h1>
-                <p className="mt-2 text-sm text-slate-400">
-                  We sent a 6-digit code to <span className="font-medium break-all text-white">{email}</span>
-                </p>
+            {/* Password */}
+            <div className="fade-up" style={{ animationDelay: '0.25s' }}>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label htmlFor="password" className="text-sm font-medium text-slate-300">Password</label>
+                <a href="#" className="text-xs font-medium text-violet-400 hover:text-white">Forgot password?</a>
               </div>
-
-              <form onSubmit={handleVerify} className="mt-8 space-y-6">
-                {/* 6 OTP boxes */}
-                <div className="fade-up grid grid-cols-6 gap-2 sm:gap-3" style={{ animationDelay: '0.1s' }}>
-                  {otp.map((digit, index) => (
-                    <input
-                      key={index}
-                      ref={(el) => {
-                        otpRefs.current[index] = el;
-                      }}
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                      maxLength={1}
-                      value={digit}
-                      onChange={(e) => handleOtpChange(index, e.target.value)}
-                      onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                      onPaste={handleOtpPaste}
-                      autoFocus={index === 0}
-                      aria-label={`Digit ${index + 1}`}
-                      className={`aspect-square w-full min-w-0 rounded-lg border bg-white/[0.04] text-center text-lg font-semibold outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-500/15 sm:text-xl ${
-                        digit ? 'pop border-violet-500/60' : 'border-white/10'
-                      }`}
-                    />
-                  ))}
-                </div>
-
-                <button type="submit" className={`fade-up ${primaryButtonClass}`} style={{ animationDelay: '0.15s' }}>
-                  Verify &amp; log in
-                  <ArrowRight size={16} className="transition group-hover:translate-x-1" />
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${inputClass} pr-11`}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 transition hover:text-white"
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
-              </form>
-
-              <p className="fade-up mt-6 text-center text-sm text-slate-400" style={{ animationDelay: '0.2s' }}>
-                Didn&apos;t get the code?{' '}
-                <button type="button" className="font-semibold text-violet-400 transition hover:text-white">Resend</button>
-              </p>
+              </div>
             </div>
-          )}
+
+            <button type="submit" className={`fade-up ${primaryButtonClass}`} style={{ animationDelay: '0.3s' }}>
+              Log in
+              <ArrowRight size={16} className="transition group-hover:translate-x-1" />
+            </button>
+          </form>
+
+          <p className="fade-up mt-6 text-center text-sm text-slate-400" style={{ animationDelay: '0.35s' }}>
+            Don&apos;t have an account?{' '}
+            <a href="/signup" className="font-semibold text-violet-400 transition hover:text-white">Sign up</a>
+          </p>
         </div>
 
         <p className="text-center text-xs text-slate-600 lg:text-left">© 2026 JobPilot</p>

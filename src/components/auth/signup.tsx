@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { ArrowRight, Eye, EyeOff, Quote } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, MailCheck, Quote } from 'lucide-react';
 import logo from '../../assets/logo-mark-opt.png';
 import ThemeToggle from '../ThemeToggle';
 import dashboardImg from '../../assets/dashboard-ui-opt.jpg';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import OtpInput from './OtpInput';
 
 interface FormData {
   username: string;
@@ -13,58 +14,176 @@ interface FormData {
   phone: string;
 }
 
-/*
-  SIGNUP PAGE (UI only, no backend)
+const OTP_LENGTH = 6;
+const RESEND_WAIT_SECONDS = 30;
 
-  Layout (like the reference design):
-  ┌──────────────────────┬──────────────────────┐
-  │  Form (left)         │  Showcase (right)    │
-  │  logo, heading,      │  quote + dashboard   │
-  │  fields              │  image (desktop)     │
-  └──────────────────────┴──────────────────────┘
-  On phones / tablets only the form is shown.
-*/
-
-/* ---------- Reusable class names ---------- */
+// Reusable styles for form labels, inputs, and the main button.
 const labelClass = 'mb-1.5 block text-sm font-medium text-slate-300';
 const inputClass =
   'w-full rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-500/15';
+const primaryButtonClass =
+  'btn-shine group flex w-full items-center justify-center gap-2 rounded-lg bg-linear-to-r from-indigo-600 via-violet-600 to-fuchsia-600 py-3 text-sm font-semibold shadow-lg shadow-violet-600/25 transition hover:-translate-y-0.5 hover:shadow-violet-600/40 active:translate-y-0 disabled:pointer-events-none disabled:opacity-60';
+
+// Creates six empty values for the six OTP boxes.
+function emptyOtp(): string[] {
+  return Array(OTP_LENGTH).fill('');
+}
 
 export default function Signup() {
-  const route = process.env.FROTENDSERVER!;
-  if (!route) {
-    alert(`frotnend api route is missing in env`);
-  }
-
+  const API_URL = import.meta.env.VITE_FRONTKEY;
   const navigate = useNavigate();
 
+  // Chooses which screen to show: signup details or OTP verification.
+  const [step, setStep] = useState<'details' | 'otp'>('details');
+
+  // Keeps all details entered by the user.
   const [formData, setFormData] = useState<FormData>({
     username: '',
     email: '',
     password: '',
     phone: '',
   });
-  const [countryCode, setCountryCode] = useState('+91'); // +91 selected by default
+
+  const [countryCode, setCountryCode] = useState('+91');
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    try {
-      const response = await axios.post('http://localhost:5000/api/auth/signup', formData);
-      navigate('/dashboard');
-    } catch (error: any) {
-      console.log(error);
-      alert(error.message);
-    }
-  };
+  // Keeps OTP digits, errors, loading states, and resend countdown.
+  const [otp, setOtp] = useState<string[]>(emptyOtp());
+  const [otpError, setOtpError] = useState('');
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [resendSecondsLeft, setResendSecondsLeft] = useState(0);
 
-  const handleInput = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+  // Decreases the resend countdown by one every second.
+  useEffect(() => {
+    if (resendSecondsLeft === 0) return;
+
+    const timer = setTimeout(() => {
+      setResendSecondsLeft((seconds) => seconds - 1);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [resendSecondsLeft]);
+
+  // Calls the backend to generate an OTP and send it to the user's email.
+  async function sendOtp(email: string): Promise<boolean> {
+    if (!API_URL) {
+      setOtpError('Backend API URL is missing. Check VITE_FRONTKEY in .env.');
+      return false;
+    }
+
+    setIsSendingOtp(true);
+    setOtpError('');
+
+    try {
+      const response = await axios.post(`${API_URL}/api/auth/send-otp`, { email });
+
+      if (!response.data.success) {
+        setOtpError(response.data.message || 'Unable to send OTP.');
+        return false;
+      }
+
+      setOtp(emptyOtp());
+      setResendSecondsLeft(RESEND_WAIT_SECONDS);
+      return true;
+    } catch (error) {
+      const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+
+      setOtpError(message || 'Could not send OTP. Please try again.');
+      return false;
+    } finally {
+      setIsSendingOtp(false);
+    }
+  }
+
+  // Checks the entered OTP and returns the signup verification token.
+  async function verifyOtp(email: string, code: string): Promise<string> {
+    const response = await axios.post(`${API_URL}/api/auth/verify-otp`, {
+      email,
+      enterOTP: code,
+    });
+
+    if (!response.data.success || !response.data.signupToken) {
+      throw new Error(response.data.message || 'OTP verification failed.');
+    }
+
+    return response.data.signupToken;
+  }
+
+  // Updates the matching form field when the user types.
+  function handleInput(event: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = event.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
+    setFormData((previousData) => ({ ...previousData, [name]: value }));
+  }
+
+  // Sends OTP and opens the OTP screen only if the API call succeeds.
+  async function handleDetailsSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const sent = await sendOtp(formData.email);
+
+    if (sent) setStep('otp');
+  }
+
+  // Verifies OTP, creates the account, and redirects to the dashboard.
+  async function handleOtpSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const enteredCode = otp.join('');
+
+    if (enteredCode.length !== OTP_LENGTH) {
+      setOtpError('Please enter all 6 digits.');
+      return;
+    }
+
+    if (!API_URL) {
+      setOtpError('Backend API URL is missing. Check VITE_FRONTKEY in .env.');
+      return;
+    }
+
+    setIsVerifying(true);
+    setOtpError('');
+
+    try {
+      // First verify the OTP and get a short-lived signup token.
+      const signupToken = await verifyOtp(formData.email, enteredCode);
+
+      // Then send signup details and the token to create the account.
+      await axios.post(
+        `${API_URL}/api/auth/signup`,
+        {
+          ...formData,
+          phone: `${countryCode}${formData.phone}`,
+          signupToken,
+        },
+        { withCredentials: true }
+      );
+
+      // The backend sets the login cookie after successful signup.
+      navigate('/dashboard');
+    } catch (error) {
+      const message = axios.isAxiosError(error)
+        ? error.response?.data?.message
+        : error instanceof Error
+          ? error.message
+          : undefined;
+
+      setOtpError(message || 'Something went wrong. Please try again.');
+    } finally {
+      setIsVerifying(false);
+    }
+  }
+
+  // Updates the OTP boxes and clears any old error message.
+  function handleOtpChange(newOtp: string[]) {
+    setOtp(newOtp);
+    setOtpError('');
+  }
+
+  // Goes back to the details screen without clearing the entered details.
+  function goBackToDetails() {
+    setStep('details');
+    setOtpError('');
+  }
 
   return (
     <main className="min-h-screen bg-ink-950 text-white lg:grid lg:grid-cols-2">
@@ -79,155 +198,239 @@ export default function Signup() {
         </div>
 
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <div className="fade-up" style={{ animationDelay: '0.05s' }}>
-            <h1 className="text-2xl font-bold sm:text-3xl">Create an account</h1>
-            <p className="mt-2 text-sm text-slate-400">Let AI find and apply to jobs for you.</p>
-          </div>
+          {/* ==================== STEP 1: details ==================== */}
+          {step === 'details' && (
+            <div key="details">
+              <div className="fade-up" style={{ animationDelay: '0.05s' }}>
+                <h1 className="text-2xl font-bold sm:text-3xl">Create an account</h1>
+                <p className="mt-2 text-sm text-slate-400">
+                  Let AI find and apply to jobs for you.
+                </p>
+              </div>
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-4">
-            {/* Full name */}
-            <div className="fade-up" style={{ animationDelay: '0.2s' }}>
-              <label htmlFor="name" className={labelClass}>
-                Full name
-              </label>
-              <input
-                id="name"
-                type="text"
-                placeholder="Rahul Sharma"
-                name="username"
-                autoComplete="name"
-                value={formData.username}
-                onChange={handleInput}
-                className={inputClass}
-                required
-              />
-            </div>
-
-            {/* Email */}
-            <div className="fade-up" style={{ animationDelay: '0.25s' }}>
-              <label htmlFor="email" className={labelClass}>
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                autoComplete="email"
-                value={formData.email}
-                name="email"
-                onChange={handleInput}
-                className={inputClass}
-                required
-              />
-            </div>
-
-            {/* Phone: country code (+91 default) + number */}
-            <div className="fade-up" style={{ animationDelay: '0.3s' }}>
-              <label htmlFor="phone" className={labelClass}>
-                Phone number
-              </label>
-              <div className="flex gap-2">
-                {/* fixed-width box for the country code */}
-                <div className="w-24 shrink-0">
-                  <select
-                    value={countryCode}
-                    onChange={(e) => setCountryCode(e.target.value)}
-                    aria-label="Country code"
-                    className={`${inputClass} cursor-pointer [&>option]:bg-ink-900`}
-                  >
-                    <option value="+91">+91</option>
-                    <option value="+1">+1</option>
-                    <option value="+44">+44</option>
-                    <option value="+971">+971</option>
-                  </select>
+              <form onSubmit={handleDetailsSubmit} className="mt-8 space-y-4">
+                {/* Full name */}
+                <div className="fade-up" style={{ animationDelay: '0.2s' }}>
+                  <label htmlFor="name" className={labelClass}>
+                    Full name
+                  </label>
+                  <input
+                    id="name"
+                    type="text"
+                    placeholder="Rahul Sharma"
+                    name="username"
+                    autoComplete="name"
+                    value={formData.username}
+                    onChange={handleInput}
+                    className={inputClass}
+                    required
+                  />
                 </div>
-                <input
-                  id="phone"
-                  type="tel"
-                  inputMode="numeric"
-                  placeholder="98765 43210"
-                  autoComplete="tel-national"
-                  maxLength={10}
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleInput}
-                  className={inputClass}
-                  required
-                />
-              </div>
-            </div>
 
-            {/* Password with show / hide */}
-            <div className="fade-up" style={{ animationDelay: '0.35s' }}>
-              <label htmlFor="password" className={labelClass}>
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Min. 8 characters"
-                  autoComplete="new-password"
-                  minLength={8}
-                  value={formData.password}
-                  onChange={handleInput}
-                  name="password"
-                  className={`${inputClass} pr-11`}
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 transition hover:text-white"
+                {/* Email */}
+                <div className="fade-up" style={{ animationDelay: '0.25s' }}>
+                  <label htmlFor="email" className={labelClass}>
+                    Email
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    value={formData.email}
+                    name="email"
+                    onChange={handleInput}
+                    className={inputClass}
+                    required
+                  />
+                </div>
+
+                {/* Phone: country code (+91 default) + number */}
+                <div className="fade-up" style={{ animationDelay: '0.3s' }}>
+                  <label htmlFor="phone" className={labelClass}>
+                    Phone number
+                  </label>
+                  <div className="flex gap-2">
+                    {/* fixed-width box for the country code */}
+                    <div className="w-24 shrink-0">
+                      <select
+                        value={countryCode}
+                        onChange={(e) => setCountryCode(e.target.value)}
+                        aria-label="Country code"
+                        className={`${inputClass} cursor-pointer [&>option]:bg-ink-900`}
+                      >
+                        <option value="+91">+91</option>
+                        <option value="+1">+1</option>
+                        <option value="+44">+44</option>
+                        <option value="+971">+971</option>
+                      </select>
+                    </div>
+                    <input
+                      id="phone"
+                      type="tel"
+                      inputMode="numeric"
+                      placeholder="98765 43210"
+                      autoComplete="tel-national"
+                      maxLength={10}
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleInput}
+                      className={inputClass}
+                      required
+                    />
+                  </div>
+                </div>
+
+                {/* Password with show / hide */}
+                <div className="fade-up" style={{ animationDelay: '0.35s' }}>
+                  <label htmlFor="password" className={labelClass}>
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Min. 8 characters"
+                      autoComplete="new-password"
+                      minLength={8}
+                      value={formData.password}
+                      onChange={handleInput}
+                      name="password"
+                      className={`${inputClass} pr-11`}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 transition hover:text-white"
+                    >
+                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Terms */}
+                <label
+                  className="fade-up flex items-start gap-2.5 pt-1 text-xs leading-relaxed text-slate-400"
+                  style={{ animationDelay: '0.4s' }}
                 >
-                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  <input
+                    type="checkbox"
+                    required
+                    className="mt-0.5 size-4 shrink-0 accent-violet-600"
+                  />
+                  <span>
+                    I agree to the{' '}
+                    <a href="#" className="text-violet-400 underline-offset-2 hover:underline">
+                      Terms of Service
+                    </a>{' '}
+                    and{' '}
+                    <a href="#" className="text-violet-400 underline-offset-2 hover:underline">
+                      Privacy Policy
+                    </a>
+                    .
+                  </span>
+                </label>
+
+                {otpError && (
+                  <p role="alert" className="text-sm text-red-400">
+                    {otpError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSendingOtp}
+                  className={`fade-up ${primaryButtonClass}`}
+                  style={{ animationDelay: '0.45s' }}
+                >
+                  {isSendingOtp ? 'Sending code...' : 'Continue'}
+                  <ArrowRight size={16} className="transition group-hover:translate-x-1" />
                 </button>
-              </div>
-            </div>
+              </form>
 
-            {/* Terms */}
-            <label
-              className="fade-up flex items-start gap-2.5 pt-1 text-xs leading-relaxed text-slate-400"
-              style={{ animationDelay: '0.4s' }}
-            >
-              <input
-                type="checkbox"
-                required
-                className="mt-0.5 size-4 shrink-0 accent-violet-600"
-              />
-              <span>
-                I agree to the{' '}
-                <a href="#" className="text-violet-400 underline-offset-2 hover:underline">
-                  Terms of Service
-                </a>{' '}
-                and{' '}
-                <a href="#" className="text-violet-400 underline-offset-2 hover:underline">
-                  Privacy Policy
+              <p
+                className="fade-up mt-6 text-center text-sm text-slate-400"
+                style={{ animationDelay: '0.5s' }}
+              >
+                Already have an account?{' '}
+                <a
+                  href="/login"
+                  className="font-semibold text-violet-400 transition hover:text-white"
+                >
+                  Log in
                 </a>
-                .
-              </span>
-            </label>
+              </p>
+            </div>
+          )}
 
-            <button
-              type="submit"
-              className="fade-up btn-shine group flex w-full items-center justify-center gap-2 rounded-lg bg-linear-to-r from-indigo-600 via-violet-600 to-fuchsia-600 py-3 text-sm font-semibold shadow-lg shadow-violet-600/25 transition hover:-translate-y-0.5 hover:shadow-violet-600/40 active:translate-y-0"
-              style={{ animationDelay: '0.45s' }}
-            >
-              Create account
-              <ArrowRight size={16} className="transition group-hover:translate-x-1" />
-            </button>
-          </form>
+          {/* ==================== STEP 2: OTP ==================== */}
+          {step === 'otp' && (
+            <div key="otp">
+              <button
+                type="button"
+                onClick={goBackToDetails}
+                className="fade-up mb-8 flex items-center gap-1.5 text-sm text-slate-400 transition hover:text-white"
+              >
+                <ArrowLeft size={16} /> Back
+              </button>
 
-          <p
-            className="fade-up mt-6 text-center text-sm text-slate-400"
-            style={{ animationDelay: '0.5s' }}
-          >
-            Already have an account?{' '}
-            <a href="/login" className="font-semibold text-violet-400 transition hover:text-white">
-              Log in
-            </a>
-          </p>
+              <div className="fade-up" style={{ animationDelay: '0.05s' }}>
+                <span className="pop mb-5 flex size-12 items-center justify-center rounded-xl bg-linear-to-br from-indigo-600 to-fuchsia-600 shadow-lg shadow-violet-600/30">
+                  <MailCheck size={22} />
+                </span>
+                <h1 className="text-2xl font-bold sm:text-3xl">Verify your email</h1>
+                <p className="mt-2 text-sm text-slate-400">
+                  We sent a {OTP_LENGTH}-digit code to{' '}
+                  <span className="font-medium break-all text-white">{formData.email}</span>
+                </p>
+              </div>
+
+              <form onSubmit={handleOtpSubmit} className="mt-8 space-y-6">
+                <div className="fade-up" style={{ animationDelay: '0.1s' }}>
+                  <OtpInput value={otp} onChange={handleOtpChange} hasError={otpError !== ''} />
+
+                  {/* Error message (only shown when there is one) */}
+                  {otpError && (
+                    <p role="alert" className="mt-3 text-sm text-red-400">
+                      {otpError}
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isVerifying}
+                  className={`fade-up ${primaryButtonClass}`}
+                  style={{ animationDelay: '0.15s' }}
+                >
+                  {isVerifying ? 'Verifying...' : 'Verify & create account'}
+                  <ArrowRight size={16} className="transition group-hover:translate-x-1" />
+                </button>
+              </form>
+
+              {/* Resend: disabled while the countdown is running */}
+              <p
+                className="fade-up mt-6 text-center text-sm text-slate-400"
+                style={{ animationDelay: '0.2s' }}
+              >
+                Didn&apos;t get the code?{' '}
+                {resendSecondsLeft > 0 ? (
+                  <span>Resend in {resendSecondsLeft}s</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => sendOtp(formData.email)}
+                    disabled={isSendingOtp}
+                    className="font-semibold text-violet-400 transition hover:text-white"
+                  >
+                    Resend
+                  </button>
+                )}
+              </p>
+            </div>
+          )}
         </div>
 
         <p className="text-center text-xs text-slate-600 lg:text-left">© 2026 JobPilot</p>

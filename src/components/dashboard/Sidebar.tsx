@@ -38,6 +38,8 @@ const pageLinkClass = ({ isActive }: { isActive: boolean }) =>
   }`;
 
 export default function Sidebar({ open, onClose }: SidebarProps) {
+  const backendRequest = import.meta.env.VITE_FRONTKEY;
+
   const navigate = useNavigate();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -92,9 +94,20 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
     };
   }, []);
 
-  const handleLogout = () => {
-const respose = await axios.post(``)
-    navigate('/login', { replace: true });
+  const handleLogout = async () => {
+    try {
+      const response = await axios.post(
+        `${backendRequest}/api/auth/logout`,
+        {},
+        { withCredentials: true }
+      );
+
+      if (response.data.success) {
+        navigate('/login', { replace: true });
+      }
+    } catch (error) {
+      console.log('Logout failed:', error);
+    }
   };
 
   return (
