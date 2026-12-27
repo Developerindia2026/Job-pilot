@@ -1,10 +1,15 @@
-import { useRef, useState, useEffect } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Plus, X, LogOut } from 'lucide-react';
-import logo from '../../assets/logo-mark-opt.png';
-import { ALL_CATEGORIES, NAV_GROUPS, QUICK_ACTIONS, type NavCategory } from './navigation';
-import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { useRef, useState, useEffect } from "react";
+import { NavLink, useLocation } from "react-router-dom";
+import { ChevronDown, ChevronRight, Plus, X, LogOut } from "lucide-react";
+import logo from "../../assets/logo-mark-opt.png";
+import {
+  ALL_CATEGORIES,
+  NAV_GROUPS,
+  QUICK_ACTIONS,
+  type NavCategory,
+} from "./navigation";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
 /*
   DASHBOARD SIDEBAR
 
@@ -20,21 +25,21 @@ type SidebarProps = {
   onClose: () => void; // phones: hide the sidebar
 };
 
-const isDesktop = () => window.matchMedia('(min-width: 1024px)').matches;
+const isDesktop = () => window.matchMedia("(min-width: 1024px)").matches;
 
 // Style for one row in the sidebar
 function rowClass(active: boolean, open: boolean) {
-  if (active) return 'bg-violet-500/15 text-white';
-  if (open) return 'bg-white/[0.06] text-white';
-  return 'text-slate-400 hover:bg-white/[0.06] hover:text-white';
+  if (active) return "bg-violet-500/15 text-white";
+  if (open) return "bg-white/[0.06] text-white";
+  return "text-slate-400 hover:bg-white/[0.06] hover:text-white";
 }
 
 // Style for a page link inside a category
 const pageLinkClass = ({ isActive }: { isActive: boolean }) =>
   `block rounded-lg px-3 py-2 text-sm transition ${
     isActive
-      ? 'bg-violet-500/15 font-medium text-white'
-      : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+      ? "bg-violet-500/15 font-medium text-white"
+      : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
   }`;
 
 export default function Sidebar({ open, onClose }: SidebarProps) {
@@ -82,42 +87,49 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
         setIsOpen(false);
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
 
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
 
   const handleLogout = async () => {
     try {
-      const response = await axios.post(
-        `${backendRequest}/api/auth/logout`,
-        {},
-        { withCredentials: true }
-      );
+      const response = await axios.post(`${backendRequest}/api/auth/logout`, {
+        withCredentials: true,
+      });
+      console.log("check the mongoose connection");
 
       if (response.data.success) {
-        navigate('/login', { replace: true });
+        navigate("/login", { replace: true });
       }
     } catch (error) {
-      console.log('Logout failed:', error);
+      console.log("Logout failed:", error);
     }
   };
 
   return (
     <>
       {/* Phones: dark background behind the open sidebar (tap to close) */}
-      {open && <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={onClose} />}
+      {open && (
+        <div
+          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
+          onClick={onClose}
+        />
+      )}
 
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-white/10 bg-ink-900 transition-transform duration-300 lg:translate-x-0 ${
-          open ? 'translate-x-0' : '-translate-x-full'
+          open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         {/* ---------- Logo ---------- */}
@@ -150,13 +162,19 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-linear-to-r from-indigo-600 via-violet-600 to-fuchsia-600 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:brightness-110"
           >
             <Plus size={16} /> Create New
-            <ChevronDown size={15} className={`transition ${createOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown
+              size={15}
+              className={`transition ${createOpen ? "rotate-180" : ""}`}
+            />
           </button>
 
           {createOpen && (
             <>
               {/* click anywhere outside to close */}
-              <div className="fixed inset-0 z-10" onClick={() => setCreateOpen(false)} />
+              <div
+                className="fixed inset-0 z-10"
+                onClick={() => setCreateOpen(false)}
+              />
               <ul className="animate-flyout absolute inset-x-4 top-full z-20 mt-1 rounded-xl border border-white/10 bg-ink-800 light:bg-ink-900 p-1.5 shadow-2xl shadow-black/60 light:shadow-slate-900/10">
                 {QUICK_ACTIONS.map((action) => (
                   <li key={action}>
@@ -216,22 +234,30 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
                         type="button"
                         aria-expanded={isOpen}
                         onClick={(e) =>
-                          isOpen ? setOpenId(null) : showCategory(cat, e.currentTarget)
+                          isOpen
+                            ? setOpenId(null)
+                            : showCategory(cat, e.currentTarget)
                         }
                         onPointerEnter={(e) => {
-                          if (e.pointerType === 'mouse' && isDesktop())
+                          if (e.pointerType === "mouse" && isDesktop())
                             showCategory(cat, e.currentTarget);
                         }}
                         onPointerLeave={(e) => {
-                          if (e.pointerType === 'mouse' && isDesktop()) closeSoon();
+                          if (e.pointerType === "mouse" && isDesktop())
+                            closeSoon();
                         }}
                         className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${rowClass(isActive, isOpen)}`}
                       >
-                        <Icon size={18} className={isActive ? 'text-violet-400' : ''} />
-                        <span className="flex-1 truncate text-left">{cat.title}</span>
+                        <Icon
+                          size={18}
+                          className={isActive ? "text-violet-400" : ""}
+                        />
+                        <span className="flex-1 truncate text-left">
+                          {cat.title}
+                        </span>
                         <ChevronRight
                           size={15}
-                          className={`shrink-0 text-slate-500 transition ${isOpen ? 'max-lg:rotate-90' : ''}`}
+                          className={`shrink-0 text-slate-500 transition ${isOpen ? "max-lg:rotate-90" : ""}`}
                         />
                       </button>
 
@@ -260,7 +286,10 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
         </nav>
 
         {/* ---------- User Profile Dropdown ---------- */}
-        <div className="relative border-t border-white/10 p-3" ref={dropdownRef}>
+        <div
+          className="relative border-t border-white/10 p-3"
+          ref={dropdownRef}
+        >
           {/* User Profile Button */}
           <button
             type="button"
@@ -272,13 +301,17 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
             </span>
 
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-white">Priya Sharma</span>
-              <span className="block truncate text-xs text-slate-500">Pro plan · 5 days left</span>
+              <span className="block truncate text-sm font-semibold text-white">
+                Priya Sharma
+              </span>
+              <span className="block truncate text-xs text-slate-500">
+                Pro plan · 5 days left
+              </span>
             </span>
 
             <ChevronDown
               size={16}
-              className={`text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+              className={`text-slate-500 transition-transform ${isOpen ? "rotate-180" : ""}`}
             />
           </button>
 
@@ -289,14 +322,15 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
               <div className="border-b border-white/10 px-3 py-3">
                 <p className="text-sm font-semibold text-white">Priya Sharma</p>
 
-                <p className="mt-1 text-xs text-slate-500">Manage your account</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Manage your account
+                </p>
               </div>
 
               {/* Logout */}
-              <div className="p-2">
+              <div className="p-2" onClick={handleLogout}>
                 <button
                   type="button"
-                  onClick={handleLogout}
                   className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-rose-400 transition hover:bg-white/[0.06]"
                 >
                   <LogOut size={17} />
@@ -318,12 +352,17 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
         >
           <div className="animate-flyout w-60 rounded-xl border border-white/10 bg-ink-800 light:bg-ink-900 p-2 shadow-2xl shadow-black/60 light:shadow-slate-900/10">
             <p className="mb-1 flex items-center gap-2 border-b border-white/10 px-3 pt-1.5 pb-2.5 text-sm font-semibold text-white">
-              <OpenIcon size={16} className="text-violet-400" /> {openCategory.title}
+              <OpenIcon size={16} className="text-violet-400" />{" "}
+              {openCategory.title}
             </p>
             <ul className="space-y-0.5">
               {openCategory.pages.map((page) => (
                 <li key={page.path}>
-                  <NavLink to={page.path} onClick={handlePageClick} className={pageLinkClass}>
+                  <NavLink
+                    to={page.path}
+                    onClick={handlePageClick}
+                    className={pageLinkClass}
+                  >
                     {page.title}
                   </NavLink>
                 </li>
