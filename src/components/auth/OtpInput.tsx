@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef } from "react";
 
 interface OtpInputProps {
   value: string[];
@@ -23,7 +23,7 @@ export default function OtpInput({
 
   // Keeps only one digit in the current box, then moves to the next box.
   function handleChange(index: number, typedValue: string) {
-    const digits = typedValue.replace(/\D/g, '');
+    const digits = typedValue.replace(/\D/g, "");
     const digit = digits.slice(-1);
     const updatedOtp = [...value];
 
@@ -33,9 +33,12 @@ export default function OtpInput({
     if (digit && index < length - 1) focusBox(index + 1);
   }
 
-  // Backspace on an empty box moves the cursor to the previous box.
-  function handleKeyDown(index: number, event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Backspace' && !value[index] && index > 0) {
+  // Backspace on an empty box moves the cursor to the previous conbox.
+  function handleKeyDown(
+    index: number,
+    event: React.KeyboardEvent<HTMLInputElement>,
+  ) {
+    if (event.key === "Backspace" && !value[index] && index > 0) {
       focusBox(index - 1);
     }
   }
@@ -44,12 +47,12 @@ export default function OtpInput({
   function handlePaste(event: React.ClipboardEvent<HTMLInputElement>) {
     event.preventDefault();
     const pastedDigits = event.clipboardData
-      .getData('text')
-      .replace(/\D/g, '')
+      .getData("text")
+      .replace(/\D/g, "")
       .slice(0, length);
 
-    const updatedOtp = Array(length).fill('');
-    pastedDigits.split('').forEach((digit, index) => {
+    const updatedOtp = Array(length).fill("");
+    pastedDigits.split("").forEach((digit, index) => {
       updatedOtp[index] = digit;
     });
 
@@ -63,17 +66,19 @@ export default function OtpInput({
       style={{ gridTemplateColumns: `repeat(${length}, minmax(0, 1fr))` }}
     >
       {value.map((digit, index) => {
-        let borderClass = 'border-white/10';
-        if (digit) borderClass = 'pop border-violet-500/60';
-        if (hasError) borderClass = 'border-red-500/70';
+        let borderClass = "border-white/10";
+        if (digit) borderClass = "pop border-violet-500/60";
+        if (hasError) borderClass = "border-red-500/70";
 
         return (
           <input
             key={index}
-            ref={(element) => { inputRefs.current[index] = element; }}
+            ref={(element) => {
+              inputRefs.current[index] = element;
+            }}
             type="text"
             inputMode="numeric"
-            autoComplete={index === 0 ? 'one-time-code' : 'off'}
+            autoComplete={index === 0 ? "one-time-code" : "off"}
             maxLength={1}
             value={digit}
             onChange={(event) => handleChange(index, event.target.value)}

@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { ArrowRight, Eye, EyeOff, Quote } from 'lucide-react';
-import logo from '../../assets/logo-mark-opt.png';
-import ThemeToggle from '../ThemeToggle';
-import dashboardImg from '../../assets/dashboard-ui-opt.jpg';
-
+import { useState } from "react";
+import { ArrowRight, Eye, EyeOff, Quote } from "lucide-react";
+import logo from "../../assets/logo-mark-opt.png";
+import ThemeToggle from "../ThemeToggle";
+import dashboardImg from "../../assets/dashboard-ui-opt.jpg";
+import axios from "axios";
+import { useNavigate } from "react-router-dom";
 /*
   LOGIN PAGE (UI only, no backend)
 
@@ -12,22 +13,45 @@ import dashboardImg from '../../assets/dashboard-ui-opt.jpg';
 */
 
 /* ---------- Reusable class names ---------- */
-const labelClass = 'mb-1.5 block text-sm font-medium text-slate-300';
+const labelClass = "mb-1.5 block text-sm font-medium text-slate-300";
 const inputClass =
-  'w-full rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-500/15';
+  "w-full rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-500/15";
 const primaryButtonClass =
-  'btn-shine group flex w-full items-center justify-center gap-2 rounded-lg bg-linear-to-r from-indigo-600 via-violet-600 to-fuchsia-600 py-3 text-sm font-semibold shadow-lg shadow-violet-600/25 transition hover:-translate-y-0.5 hover:shadow-violet-600/40 active:translate-y-0';
+  "btn-shine group flex w-full items-center justify-center gap-2 rounded-lg bg-linear-to-r from-indigo-600 via-violet-600 to-fuchsia-600 py-3 text-sm font-semibold shadow-lg shadow-violet-600/25 transition hover:-translate-y-0.5 hover:shadow-violet-600/40 active:translate-y-0";
 
 export default function Login() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const router = useNavigate();
+
   const [showPassword, setShowPassword] = useState(false);
 
-  // Submit: UI only for now (no login API yet)
-  function handleLogin(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    console.log('[Login] submit', { email });
-  }
+  const API_URL = import.meta.env.VITE_FRONTKEY;
+
+  const [formData, setFormData] = useState({
+    email: "",
+    password: "",
+  });
+
+  const handleInput = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const { name, value } = event.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleBackend = async (event: React.SubmitEvent<HTMLFormElement>) => {
+    try {
+      event.preventDefault();
+
+      const response = await axios.post(`${API_URL}/api/auth/login`, formData, {
+        withCredentials: true,
+      });
+      router("/dashboard");
+    } catch (error) {
+      console.log(error);
+      alert("Error logging in. Please try again later.");
+    }
+  };
 
   return (
     <main className="min-h-screen bg-ink-950 text-white lg:grid lg:grid-cols-2">
@@ -42,48 +66,64 @@ export default function Login() {
         </div>
 
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <div className="fade-up" style={{ animationDelay: '0.05s' }}>
+          <div className="fade-up" style={{ animationDelay: "0.05s" }}>
             <h1 className="text-2xl font-bold sm:text-3xl">Welcome back</h1>
-            <p className="mt-2 text-sm text-slate-400">Log in to see your job matches.</p>
+            <p className="mt-2 text-sm text-slate-400">
+              Log in to see your job matches.
+            </p>
           </div>
 
-          <form onSubmit={handleLogin} className="mt-8 space-y-4">
+          <form onSubmit={handleBackend} className="mt-8 space-y-4">
             {/* Email */}
-            <div className="fade-up" style={{ animationDelay: '0.2s' }}>
-              <label htmlFor="email" className={labelClass}>Email</label>
+            <div className="fade-up" style={{ animationDelay: "0.2s" }}>
+              <label htmlFor="email" className={labelClass}>
+                Email
+              </label>
               <input
                 id="email"
                 type="email"
                 placeholder="you@example.com"
                 autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                name="email"
+                value={formData.email}
+                onChange={handleInput}
                 className={inputClass}
                 required
               />
             </div>
 
             {/* Password */}
-            <div className="fade-up" style={{ animationDelay: '0.25s' }}>
+            <div className="fade-up" style={{ animationDelay: "0.25s" }}>
               <div className="mb-1.5 flex items-center justify-between">
-                <label htmlFor="password" className="text-sm font-medium text-slate-300">Password</label>
-                <a href="#" className="text-xs font-medium text-violet-400 hover:text-white">Forgot password?</a>
+                <label
+                  htmlFor="password"
+                  className="text-sm font-medium text-slate-300"
+                >
+                  Password
+                </label>
+                <a
+                  href="#"
+                  className="text-xs font-medium text-violet-400 hover:text-white"
+                >
+                  Forgot password?
+                </a>
               </div>
               <div className="relative">
                 <input
                   id="password"
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   placeholder="Enter your password"
                   autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  value={formData.password}
+                  onChange={handleInput}
+                  name="password"
                   className={`${inputClass} pr-11`}
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 transition hover:text-white"
                 >
                   {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -91,19 +131,36 @@ export default function Login() {
               </div>
             </div>
 
-            <button type="submit" className={`fade-up ${primaryButtonClass}`} style={{ animationDelay: '0.3s' }}>
+            <button
+              type="submit"
+              className={`fade-up ${primaryButtonClass}`}
+              style={{ animationDelay: "0.3s" }}
+            >
               Log in
-              <ArrowRight size={16} className="transition group-hover:translate-x-1" />
+              <ArrowRight
+                size={16}
+                className="transition group-hover:translate-x-1"
+              />
             </button>
           </form>
 
-          <p className="fade-up mt-6 text-center text-sm text-slate-400" style={{ animationDelay: '0.35s' }}>
-            Don&apos;t have an account?{' '}
-            <a href="/signup" className="font-semibold text-violet-400 transition hover:text-white">Sign up</a>
+          <p
+            className="fade-up mt-6 text-center text-sm text-slate-400"
+            style={{ animationDelay: "0.35s" }}
+          >
+            Don&apos;t have an account?{" "}
+            <a
+              href="/signup"
+              className="font-semibold text-violet-400 transition hover:text-white"
+            >
+              Sign up
+            </a>
           </p>
         </div>
 
-        <p className="text-center text-xs text-slate-600 lg:text-left">© 2026 JobPilot</p>
+        <p className="text-center text-xs text-slate-600 lg:text-left">
+          © 2026 JobPilot
+        </p>
       </section>
 
       {/* ================= RIGHT: showcase (desktop only) ================= */}
@@ -118,7 +175,10 @@ function Logo() {
     <a href="/" className="flex w-fit items-center gap-2">
       <img src={logo} alt="" width={24} height={30} />
       <span className="text-lg font-bold">
-        Job<span className="bg-linear-to-r from-indigo-400 to-fuchsia-400 bg-clip-text text-transparent">Pilot</span>
+        Job
+        <span className="bg-linear-to-r from-indigo-400 to-fuchsia-400 bg-clip-text text-transparent">
+          Pilot
+        </span>
       </span>
     </a>
   );
@@ -134,9 +194,13 @@ function Showcase() {
       <div className="bg-grid absolute inset-0" />
 
       {/* Quote */}
-      <div className="fade-up relative px-12 pt-14 xl:px-16 xl:pt-20" style={{ animationDelay: '0.3s' }}>
+      <div
+        className="fade-up relative px-12 pt-14 xl:px-16 xl:pt-20"
+        style={{ animationDelay: "0.3s" }}
+      >
         <p className="max-w-xl text-2xl leading-snug font-semibold xl:text-[28px]">
-          “JobPilot sends my applications and follow-ups for me, so I spend my time preparing for interviews, not filling forms”
+          “JobPilot sends my applications and follow-ups for me, so I spend my
+          time preparing for interviews, not filling forms”
         </p>
         <div className="mt-6 flex items-center gap-4">
           <span className="flex size-12 items-center justify-center rounded-xl bg-violet-300 text-violet-950">

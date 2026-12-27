@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from "react-router-dom";
 import {
   ArrowRight,
   Bot,
@@ -13,10 +13,12 @@ import {
   LogOut,
   Upload,
   type LucideIcon,
-} from 'lucide-react';
-import PageHeader from '../shared/PageHeader';
-import { JOBS } from '../shared/sampleData';
-import { btnPrimary, btnSecondary, card } from '../shared/styles';
+} from "lucide-react";
+import PageHeader from "../shared/PageHeader";
+import { JOBS } from "../shared/sampleData";
+import { btnPrimary, btnSecondary, card } from "../shared/styles";
+import { useState, useEffect } from "react";
+import axios from "axios";
 
 /*
   OVERVIEW PAGE (/dashboard)
@@ -27,44 +29,115 @@ import { btnPrimary, btnSecondary, card } from '../shared/styles';
 /* ---------- Sample data for this page ---------- */
 
 const STATS = [
-  { label: 'Jobs found', value: '248', change: '+32 this week', icon: Briefcase },
-  { label: 'Applications', value: '18', change: '+4 this week', icon: Send },
-  { label: 'Interviews', value: '4', change: '2 upcoming', icon: CalendarClock },
-  { label: 'Profile strength', value: '82%', change: 'Add 2 skills to reach 90%', icon: Target },
+  {
+    label: "Jobs found",
+    value: "248",
+    change: "+32 this week",
+    icon: Briefcase,
+  },
+  { label: "Applications", value: "18", change: "+4 this week", icon: Send },
+  {
+    label: "Interviews",
+    value: "4",
+    change: "2 upcoming",
+    icon: CalendarClock,
+  },
+  {
+    label: "Profile strength",
+    value: "82%",
+    change: "Add 2 skills to reach 90%",
+    icon: Target,
+  },
 ];
 
 const QUICK_ACTIONS: { label: string; icon: LucideIcon; to: string }[] = [
-  { label: 'Find jobs', icon: Search, to: '/dashboard/job-management/find-jobs' },
-  { label: 'Upload resume', icon: Upload, to: '/dashboard/resume-management/upload-resume' },
-  { label: 'AI email writer', icon: Bot, to: '/dashboard/ai-studio/ai-email-writer' },
-  { label: 'Mock interview', icon: Mic, to: '/dashboard/interview-preparation/ai-mock-interview' },
+  {
+    label: "Find jobs",
+    icon: Search,
+    to: "/dashboard/job-management/find-jobs",
+  },
+  {
+    label: "Upload resume",
+    icon: Upload,
+    to: "/dashboard/resume-management/upload-resume",
+  },
+  {
+    label: "AI email writer",
+    icon: Bot,
+    to: "/dashboard/ai-studio/ai-email-writer",
+  },
+  {
+    label: "Mock interview",
+    icon: Mic,
+    to: "/dashboard/interview-preparation/ai-mock-interview",
+  },
 ];
 
 const ACTIVITY = [
-  { text: 'Offer received from Meesho', time: 'Today, 10:20 AM', color: 'bg-emerald-400' },
-  { text: 'Interview scheduled with CRED', time: 'Yesterday, 4:00 PM', color: 'bg-violet-400' },
-  { text: 'Application email sent to Razorpay', time: '25 Nov', color: 'bg-indigo-400' },
-  { text: 'Resume "Frontend – main" updated', time: '24 Nov', color: 'bg-fuchsia-400' },
+  {
+    text: "Offer received from Meesho",
+    time: "Today, 10:20 AM",
+    color: "bg-emerald-400",
+  },
+  {
+    text: "Interview scheduled with CRED",
+    time: "Yesterday, 4:00 PM",
+    color: "bg-violet-400",
+  },
+  {
+    text: "Application email sent to Razorpay",
+    time: "25 Nov",
+    color: "bg-indigo-400",
+  },
+  {
+    text: 'Resume "Frontend – main" updated',
+    time: "24 Nov",
+    color: "bg-fuchsia-400",
+  },
 ];
 
 const PIPELINE = [
-  { stage: 'Saved', count: 12 },
-  { stage: 'Applied', count: 18 },
-  { stage: 'Interviewing', count: 4 },
-  { stage: 'Offer', count: 1 },
+  { stage: "Saved", count: 12 },
+  { stage: "Applied", count: 18 },
+  { stage: "Interviewing", count: 4 },
+  { stage: "Offer", count: 1 },
 ];
 const PIPELINE_MAX = 18; // biggest count, used to size the bars
 
 export default function Overview() {
+  const URL = import.meta.env.VITE_FRONTKEY;
+
+  const [userName, setUserName] = useState("");
   const recommended = JOBS.slice(0, 4);
+
+  const fetchUsername = async () => {
+    try {
+      const response = await axios.get(`${URL}/dashboard/username`, {
+        withCredentials: true,
+      });
+      setUserName(response.data.data.username);
+    } catch (error: any) {
+      if (error.response.status === 401) {
+        window.location.replace("/login");
+        return;
+      }
+    }
+  };
+
+  useEffect(() => {
+    fetchUsername();
+  }, []);
 
   return (
     <>
       <PageHeader
-        title="Good morning, Priya 👋"
+        title={`Good Morning ${userName}`}
         description="Here's what's happening with your job search today."
       >
-        <Link to="/dashboard/resume-management/upload-resume" className={btnSecondary}>
+        <Link
+          to="/dashboard/resume-management/upload-resume"
+          className={btnSecondary}
+        >
           <FileText size={16} /> Upload resume
         </Link>
         <Link to="/dashboard/job-management/find-jobs" className={btnPrimary}>
@@ -82,9 +155,12 @@ export default function Overview() {
                 <Icon size={16} />
               </span>
             </div>
-            <p className="mt-2 text-2xl font-bold text-white sm:text-3xl">{value}</p>
+            <p className="mt-2 text-2xl font-bold text-white sm:text-3xl">
+              {value}
+            </p>
             <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-              <TrendingUp size={12} className="shrink-0 text-emerald-400" /> {change}
+              <TrendingUp size={12} className="shrink-0 text-emerald-400" />{" "}
+              {change}
             </p>
           </div>
         ))}
@@ -96,7 +172,9 @@ export default function Overview() {
           <div className="mb-3 flex items-center justify-between">
             <div>
               <h2 className="font-semibold text-white">Recommended jobs</h2>
-              <p className="text-xs text-slate-500">Ranked by how well they match your profile</p>
+              <p className="text-xs text-slate-500">
+                Ranked by how well they match your profile
+              </p>
             </div>
             <Link
               to="/dashboard/job-management/recommended-jobs"
@@ -113,7 +191,9 @@ export default function Overview() {
                   {job.company[0]}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-white">{job.title}</p>
+                  <p className="truncate text-sm font-medium text-white">
+                    {job.title}
+                  </p>
                   <p className="truncate text-xs text-slate-500">
                     {job.company} · {job.workMode} · {job.salary}
                   </p>
@@ -149,7 +229,9 @@ export default function Overview() {
           <ul className="space-y-4">
             {ACTIVITY.map((item) => (
               <li key={item.text} className="flex gap-3">
-                <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${item.color}`} />
+                <span
+                  className={`mt-1.5 size-2.5 shrink-0 rounded-full ${item.color}`}
+                />
                 <div>
                   <p className="text-sm text-slate-200">{item.text}</p>
                   <p className="text-xs text-slate-500">{item.time}</p>
@@ -161,7 +243,9 @@ export default function Overview() {
 
         {/* ---------- Application pipeline ---------- */}
         <section className={`${card} p-4 sm:p-5`}>
-          <h2 className="mb-4 font-semibold text-white">Application pipeline</h2>
+          <h2 className="mb-4 font-semibold text-white">
+            Application pipeline
+          </h2>
           <ul className="space-y-4">
             {PIPELINE.map(({ stage, count }) => (
               <li key={stage}>
