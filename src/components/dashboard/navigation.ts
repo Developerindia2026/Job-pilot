@@ -9,6 +9,7 @@ import {
   Mic,
   Puzzle,
   Settings,
+  UserRound,
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
@@ -187,6 +188,10 @@ export const NAV_GROUPS: NavGroup[] = [
 // Every category in one flat list (handy for searching)
 export const ALL_CATEGORIES = NAV_GROUPS.flatMap((group) => group.categories);
 
+// The profile pages are not in the sidebar list (they open from the user menu),
+// but the top bar still needs their titles.
+const PROFILE: NavCategory = { id: 'profile', title: 'My Profile', icon: UserRound, path: '/dashboard/profile', pages: [] };
+
 // Finds which category + page a URL belongs to. Used for the top bar title.
 export function findPage(pathname: string) {
   for (const cat of ALL_CATEGORIES) {
@@ -194,6 +199,13 @@ export function findPage(pathname: string) {
     const page = cat.pages.find((p) => p.path === pathname);
     if (page) return { category: cat, page };
   }
+
+  if (pathname === PROFILE.path) return { category: PROFILE, page: undefined };
+  // /dashboard/profile/:id
+  if (/^\/dashboard\/profile\/[^/]+$/.test(pathname)) {
+    return { category: PROFILE, page: { title: 'Edit Profile', path: pathname } };
+  }
+
   return null;
 }
 

@@ -2,6 +2,7 @@ import { Bell, ChevronRight, Menu, Search } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { findPage } from './navigation';
 import ThemeToggle from '../ThemeToggle';
+import UserMenu from './UserMenu';
 
 /*
   DASHBOARD TOP BAR
@@ -54,10 +55,8 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
           <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-fuchsia-500" />
         </button>
 
-        {/* User */}
-        <span className="flex size-9 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 to-fuchsia-500 text-sm font-bold text-white">
-          PS
-        </span>
+        {/* User picture + dropdown (profile, settings, logout) */}
+        <UserMenu />
       </div>
     </header>
   );

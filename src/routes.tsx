@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Navbar from "./components/layout/Navbar";
 import Footer from "./components/layout/Footer";
 
@@ -21,6 +21,20 @@ const SavedJobs = lazy(() => import("./components/dashboard/job-management/saved
 const JobAlerts = lazy(() => import("./components/dashboard/job-management/job-alerts"));
 const CompaniesDirectory = lazy(() => import("./components/dashboard/job-management/companies-directory"));
 const SearchHistory = lazy(() => import("./components/dashboard/job-management/search-history"));
+
+// dashboard: AI Studio pages
+const AiCareerCoach = lazy(() => import("./components/dashboard/AI/ai-career-coach"));
+const AiJobMatcher = lazy(() => import("./components/dashboard/AI/ai-job-matcher"));
+const AiCoverLetterGenerator = lazy(() => import("./components/dashboard/AI/ai-cover-letter-generator"));
+const AiEmailWriter = lazy(() => import("./components/dashboard/AI/ai-email-writer"));
+const AiResumeAssistant = lazy(() => import("./components/dashboard/AI/ai-resume-assistant"));
+const AiCareerRoadmap = lazy(() => import("./components/dashboard/AI/ai-career-roadmap"));
+const AiChatHistory = lazy(() => import("./components/dashboard/AI/ai-chat-history"));
+const AiMemory = lazy(() => import("./components/dashboard/AI/ai-memory-personal"));
+
+// dashboard: Profile pages
+const ProfilePage = lazy(() => import("./components/dashboard/profile/profile"));
+const ProfileEdit = lazy(() => import("./components/dashboard/profile/profileEdit"));
 
 export function AppRouter() {
   return (
@@ -57,6 +71,22 @@ export function AppRouter() {
             <Route path="job-management/job-alerts" element={<JobAlerts />} />
             <Route path="job-management/companies-directory" element={<CompaniesDirectory />} />
             <Route path="job-management/search-history" element={<SearchHistory />} />
+
+            {/* /dashboard/ai-studio/... */}
+            <Route path="ai-studio/ai-career-coach" element={<AiCareerCoach />} />
+            <Route path="ai-studio/ai-job-matcher" element={<AiJobMatcher />} />
+            <Route path="ai-studio/ai-cover-letter-generator" element={<AiCoverLetterGenerator />} />
+            <Route path="ai-studio/ai-email-writer" element={<AiEmailWriter />} />
+            <Route path="ai-studio/ai-resume-assistant" element={<AiResumeAssistant />} />
+            <Route path="ai-studio/ai-career-roadmap" element={<AiCareerRoadmap />} />
+            <Route path="ai-studio/ai-chat-history" element={<AiChatHistory />} />
+            <Route path="ai-studio/ai-memory-personal" element={<AiMemory />} />
+
+            {/* /dashboard/profile (view) and /dashboard/profile/:id (edit) */}
+            <Route path="profile" element={<ProfilePage />} />
+            <Route path="profile/:id" element={<ProfileEdit />} />
+            {/* Settings > My Profile in the sidebar opens the same profile page */}
+            <Route path="settings/my-profile" element={<Navigate to="/dashboard/profile" replace />} />
 
             {/* Any other dashboard page (not built yet) shows "coming soon" */}
             <Route path="*" element={<ComingSoon />} />

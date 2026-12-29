@@ -29,3 +29,6 @@ export const chip = (selected: boolean) =>
       ? 'border-violet-500 bg-violet-500/15 text-white'
       : 'border-white/10 text-slate-400 hover:border-white/20 hover:text-white'
   }`;
+
+// Label above an input
+export const label = 'mb-1.5 block text-sm font-medium text-slate-300';

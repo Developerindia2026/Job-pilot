@@ -2,33 +2,29 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 
-import {
-  Search,
-  MapPin,
-  Building2,
-  Bookmark,
-  BookmarkCheck,
-  BriefcaseBusiness,
-  Clock3,
-  Banknote,
-  CalendarDays,
-  ExternalLink,
-  ArrowUpRight,
-  CheckCircle2,
-  Loader2,
-  ChevronLeft,
-  ChevronRight,
-  MoreHorizontal,
-  X,
-} from "lucide-react";
+import { Bookmark, Loader2, MapPin, Search, X } from "lucide-react";
 
 import PageHeader from "../shared/PageHeader";
+import { btnPrimary, btnSecondary, card, input } from "../shared/styles";
+import JobDetails from "./find-jobs-ui/JobDetails";
+import JobResultCard from "./find-jobs-ui/JobResultCard";
+import JobsLoading from "./find-jobs-ui/JobsLoading";
+import Pagination from "./find-jobs-ui/Pagination";
+
+/*
+  FIND JOBS (/dashboard/job-management/find-jobs)
+  This file: loads the jobs from the backend, and puts the page together.
+  The smaller parts (job card, job details, pagination) are in ./find-jobs-ui
+
+  Desktop (1280px+): list on the left, details of the selected job on the right.
+  Phones / tablets: only the list. Tapping a job opens its details in a panel.
+*/
 
 // ----------------------------------------
 // JOB TYPE - NORMALIZED SERPAPI RESPONSE
 // ----------------------------------------
 
-type Job = {
+export type Job = {
   id: string;
   title: string;
   company: string;
@@ -155,7 +151,7 @@ export default function FindJobs() {
 
   const [keyword, setKeyword] = useState(searchParams.get("q") || "");
 
-  const [location, setLocation] = useState("");
+  const [location, setLocation] = useState(searchParams.get("location") || "");
 
   const [loading, setLoading] = useState(false);
 
@@ -175,10 +171,15 @@ export default function FindJobs() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const [nextPageToken, setNextPageToken] = useState<string | null>(null);
   const [pageCache, setPageCache] = useState<
     Record<number, { jobs: Job[]; nextToken: string | null }>
   >({});
+
+  // Phones / tablets: the panel with the job details
+  const detailsPanel = useRef<HTMLDialogElement>(null);
+
+  // Top of the results, to scroll back up after changing the page
+  const resultsTop = useRef<HTMLDivElement>(null);
 
   // Keep the last submitted search for retry. Typing does not change it.
   const lastSearch = useRef({
@@ -235,7 +236,6 @@ export default function FindJobs() {
       setJobs(formattedJobs);
       setSelectedJobId(formattedJobs[0]?.id || "");
       setCurrentPage(page);
-      setNextPageToken(newNextToken);
 
       setPageCache((previous) => ({
         ...(page === 1 ? {} : previous),
@@ -252,11 +252,6 @@ export default function FindJobs() {
     }
   };
 
-  const handleNextPage = () => {
-    if (loading) return;
-    handlePageClick(currentPage + 1);
-  };
-
   const handlePageClick = (page: number) => {
     if (loading || page === currentPage) return;
 
@@ -264,7 +259,6 @@ export default function FindJobs() {
 
     if (cachedPage) {
       setJobs(cachedPage.jobs);
-      setNextPageToken(cachedPage.nextToken);
       setCurrentPage(page);
       setSelectedJobId(cachedPage.jobs[0]?.id || "");
       setError("");
@@ -283,14 +277,10 @@ export default function FindJobs() {
     }
   };
 
-  const handlePreviousPage = () => {
-    if (currentPage <= 1 || loading) return;
-    handlePageClick(currentPage - 1);
-  };
-
-  // Initial API call
+  // Initial API call. Links like /find-jobs?q=React&location=Pune search for that straight away.
+  // Empty values fall back to "Software Developer" and "India" inside fetchJobs.
   useEffect(() => {
-    fetchJobs("Software Developer", "India");
+    fetchJobs(keyword, location);
   }, []);
 
   // ----------------------------------------
@@ -337,113 +327,115 @@ export default function FindJobs() {
   };
 
   // ----------------------------------------
-  // STYLING
+  // PAGE ACTIONS
   // ----------------------------------------
 
-  const panel = "rounded-xl border border-white/[0.08] bg-[#10111c]";
+  const openJob = (id: string) => {
+    setSelectedJobId(id);
 
-  const field =
-    "h-11 w-full rounded-lg border border-white/10 bg-[#0b0c16] px-3 text-sm text-slate-200 outline-none focus:border-violet-500";
+    // On desktop the details are already next to the list
+    const isDesktop = window.matchMedia("(min-width: 1280px)").matches;
+    if (!isDesktop) detailsPanel.current?.showModal();
+  };
 
-  const secondaryButton =
-    "flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm text-slate-300 transition hover:border-violet-500/40 hover:text-white";
+  const changePage = (page: number) => {
+    handlePageClick(page);
+    resultsTop.current?.scrollIntoView();
+  };
+
+  // The backend gives a token when there is one more page after the newest one we loaded
+  const newestLoadedPage = Math.max(1, ...Object.keys(pageCache).map(Number));
+  const lastPage = pageCache[newestLoadedPage]?.nextToken
+    ? newestLoadedPage + 1
+    : newestLoadedPage;
 
   // ----------------------------------------
   // UI
   // ----------------------------------------
 
   return (
-    <div className="min-w-0 space-y-5 text-slate-100">
+    <div className="min-w-0 space-y-5">
       <PageHeader
         title="Find Jobs"
         description="Discover opportunities from multiple job platforms in one place."
       />
 
-      {/* SEARCH PANEL */}
-
-      <section className={`${panel} p-4 sm:p-5`}>
+      {/* ---------- Search ---------- */}
+      <section className={`${card} p-4 sm:p-5`}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
 
             setPageCache({});
             setCurrentPage(1);
-            setNextPageToken(null);
 
             fetchJobs(
               keyword.trim() || "Software Developer",
               location.trim() || "India",
             );
           }}
-          className="grid grid-cols-1 items-end gap-3 sm:gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+          className="grid items-end gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-[1fr_1fr_auto]"
         >
-          <div className="min-w-0">
+          <div>
             <label
               htmlFor="job-keyword"
-              className="mb-2 block text-xs font-medium text-slate-400"
+              className="mb-1.5 block text-sm font-medium text-slate-300"
             >
               What
             </label>
-
             <div className="relative">
               <Search
                 size={17}
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"
+                className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-500"
               />
-
               <input
                 id="job-keyword"
                 type="text"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
-                className={`${field} pl-10`}
+                className={`${input} pl-10`}
                 placeholder="Job title, skills or company"
                 autoComplete="off"
               />
             </div>
           </div>
 
-          <div className="min-w-0">
+          <div>
             <label
               htmlFor="job-location"
-              className="mb-2 block text-xs font-medium text-slate-400"
+              className="mb-1.5 block text-sm font-medium text-slate-300"
             >
               Where
             </label>
-
             <div className="relative">
               <MapPin
                 size={17}
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"
+                className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-500"
               />
-
               <input
                 id="job-location"
                 type="text"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                className={`${field} pl-10`}
+                className={`${input} pl-10`}
                 placeholder="City, state or country"
                 autoComplete="off"
               />
             </div>
           </div>
 
-          <div className="min-w-0 md:pb-0">
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-5 text-sm font-semibold text-white shadow-lg shadow-violet-950/20 transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:ring-offset-2 focus:ring-offset-[#10111c] disabled:cursor-not-allowed disabled:opacity-50 md:w-auto"
-            >
-              {loading ? (
-                <Loader2 size={17} className="animate-spin" />
-              ) : (
-                <Search size={17} />
-              )}
-
-              {loading ? "Searching..." : "Find jobs"}
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className={`${btnPrimary} h-[42px] px-6 disabled:pointer-events-none disabled:opacity-60 sm:col-span-2 lg:col-span-1`}
+          >
+            {loading ? (
+              <Loader2 size={17} className="animate-spin" />
+            ) : (
+              <Search size={17} />
+            )}
+            {loading ? "Searching..." : "Find jobs"}
+          </button>
         </form>
 
         {/* FILTERS */}
@@ -457,7 +449,7 @@ export default function FindJobs() {
             <select
               value={workMode}
               onChange={(e) => setWorkMode(e.target.value)}
-              className={field}
+              className={input}
             >
               <option value="All">All work modes</option>
               <option value="Remote">Remote</option>
@@ -474,7 +466,7 @@ export default function FindJobs() {
             <select
               value={jobType}
               onChange={(e) => setJobType(e.target.value)}
-              className={field}
+              className={input}
             >
               <option value="All">All job types</option>
               <option value="Full-time">Full-time</option>
@@ -486,498 +478,165 @@ export default function FindJobs() {
         </div> */}
       </section>
 
-      {/* RESULTS HEADER */}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* ---------- Results header ---------- */}
+      {/* scroll-mt keeps it below the sticky top bar when we scroll to it */}
+      <div
+        ref={resultsTop}
+        className="flex scroll-mt-20 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+      >
         <div>
           <h2 className="text-lg font-semibold text-white">
             Job opportunities
           </h2>
-
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="text-sm text-slate-500" role="status">
             {loading
               ? "Searching for jobs..."
-              : `${filteredJobs.length} jobs found`}
+              : `${filteredJobs.length} jobs on this page`}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex gap-2">
           <button
+            type="button"
+            aria-pressed={showSavedOnly}
             onClick={() => setShowSavedOnly(!showSavedOnly)}
-            className={secondaryButton}
+            className={`${btnSecondary} flex-1 whitespace-nowrap aria-pressed:border-violet-500 aria-pressed:bg-violet-500/15 sm:flex-none`}
           >
-            <Bookmark size={15} />
+            <Bookmark size={15} fill={showSavedOnly ? "currentColor" : "none"} />
             Saved ({savedJobs.length})
           </button>
 
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="h-10 rounded-lg border border-white/10 bg-[#10111c] px-3 text-xs text-slate-300"
-          >
-            <option>Most relevant</option>
-            <option>Newest first</option>
-          </select>
+          <div className="flex-1 sm:w-44 sm:flex-none">
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              aria-label="Sort jobs"
+              className={input}
+            >
+              <option className="bg-ink-900">Most relevant</option>
+              <option className="bg-ink-900">Newest first</option>
+            </select>
+          </div>
         </div>
       </div>
 
-      {/* ERROR STATE */}
-
+      {/* ---------- Error ---------- */}
       {error && (
-        <div className="rounded-lg border border-red-500/20 bg-red-500/[0.06] px-4 py-3 text-sm text-red-300">
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300"
+        >
           {error}
           <button
             type="button"
             onClick={() =>
               fetchJobs(lastSearch.current.keyword, lastSearch.current.location)
             }
-            className="ml-3 font-semibold text-violet-300 underline underline-offset-2"
+            className="font-semibold underline underline-offset-2"
           >
             Try again
           </button>
         </div>
       )}
 
-      {/* JOB RESULTS */}
+      {/* ---------- Loading ---------- */}
+      {loading && <JobsLoading />}
 
-      {filteredJobs.length > 0 && (
-        <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-          {/* LEFT JOB LIST */}
-
-          <div className="min-w-0 space-y-3 xl:max-h-[780px] xl:overflow-y-auto xl:pr-2">
+      {/* ---------- Results ---------- */}
+      {!loading && selectedJob && (
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <div className="min-w-0 space-y-3">
             {filteredJobs.map((job) => (
-              <article
+              <JobResultCard
                 key={job.id}
-                onClick={() => setSelectedJobId(job.id)}
-                className={`cursor-pointer rounded-xl border p-4 transition ${
-                  selectedJob?.id === job.id
-                    ? "border-violet-500/50 bg-violet-500/[0.07]"
-                    : "border-white/[0.08] bg-[#10111c] hover:border-white/20"
-                }`}
-              >
-                {/* COMPANY */}
-
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-white/[0.04]">
-                      {job.logo ? (
-                        <img
-                          src={job.logo}
-                          alt={job.company}
-                          className="h-full w-full object-contain"
-                        />
-                      ) : (
-                        <Building2 size={20} className="text-violet-300" />
-                      )}
-                    </div>
-
-                    <div className="min-w-0">
-                      <h3 className="break-words text-sm font-semibold text-violet-300 sm:text-base">
-                        {job.title}
-                      </h3>
-
-                      <p className="mt-1 text-sm text-slate-200">
-                        {job.company}
-                      </p>
-
-                      <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
-                        <MapPin size={13} />
-                        {job.location}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleSaveJob(job.id);
-                    }}
-                    className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-violet-500/10 hover:text-violet-300"
-                  >
-                    {savedJobs.includes(job.id) ? (
-                      <BookmarkCheck size={18} className="text-violet-400" />
-                    ) : (
-                      <Bookmark size={18} />
-                    )}
-                  </button>
-                </div>
-
-                {/* SALARY */}
-
-                <div className="mt-4 flex items-center gap-2">
-                  <Banknote size={16} className="text-slate-400" />
-
-                  <span className="text-sm font-semibold text-slate-200">
-                    {job.salary}
-                  </span>
-                </div>
-
-                {/* TAGS */}
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {[job.jobType, job.workMode]
-                    .filter((value) => value !== "Not specified")
-                    .map((value) => (
-                      <span
-                        key={value}
-                        className="rounded-md border border-white/[0.07] bg-white/[0.04] px-2 py-1 text-[11px] text-slate-300"
-                      >
-                        {value}
-                      </span>
-                    ))}
-                </div>
-
-                {/* DESCRIPTION */}
-
-                <p className="mt-4 line-clamp-3 text-xs leading-6 text-slate-400">
-                  {job.description}
-                </p>
-
-                {/* FOOTER */}
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
-                  <span className="text-[11px] text-slate-500">
-                    {job.postedAt} · {job.source}
-                  </span>
-
-                  <span className="flex items-center gap-1 text-xs font-medium text-violet-300">
-                    View details
-                    <ArrowUpRight size={13} />
-                  </span>
-                </div>
-              </article>
+                job={job}
+                selected={job.id === selectedJob.id}
+                saved={savedJobs.includes(job.id)}
+                onSelect={() => openJob(job.id)}
+                onToggleSave={() => toggleSaveJob(job.id)}
+              />
             ))}
           </div>
 
-          {/* RIGHT JOB DETAILS */}
-
-          {selectedJob && (
-            <div className="min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#10111c] xl:sticky xl:top-4">
-              <div className="max-h-none overflow-y-visible p-4 sm:p-5 xl:max-h-[780px] xl:overflow-y-auto">
-                {/* HEADER */}
-
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="break-words text-lg font-bold text-white sm:text-xl">
-                      {selectedJob.title}
-                    </h2>
-
-                    <p className="mt-2 text-sm text-slate-200">
-                      {selectedJob.company}
-                    </p>
-
-                    <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
-                      <MapPin size={14} />
-                      {selectedJob.location}
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={() => toggleSaveJob(selectedJob.id)}
-                    className="shrink-0 rounded-lg border border-white/10 p-2.5 text-slate-400 hover:text-violet-300"
-                  >
-                    {savedJobs.includes(selectedJob.id) ? (
-                      <BookmarkCheck size={19} className="text-violet-400" />
-                    ) : (
-                      <Bookmark size={19} />
-                    )}
-                  </button>
-                </div>
-
-                {/* ACTIONS */}
-
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <button
-                    disabled={!selectedJob.applyLink}
-                    onClick={() =>
-                      window.open(
-                        selectedJob.applyLink,
-                        "_blank",
-                        "noopener,noreferrer",
-                      )
-                    }
-                    className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Apply now
-                    <ExternalLink size={15} />
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      if (navigator.share) {
-                        navigator.share({
-                          title: selectedJob.title,
-                          text: `${selectedJob.title} at ${selectedJob.company}`,
-                          url: selectedJob.applyLink,
-                        });
-                      } else {
-                        navigator.clipboard.writeText(selectedJob.applyLink);
-                      }
-                    }}
-                    className={secondaryButton}
-                  >
-                    Share job
-                  </button>
-                </div>
-
-                <div className="my-5 border-t border-white/[0.08]" />
-
-                {/* OVERVIEW */}
-
-                <section>
-                  <h3 className="text-sm font-semibold text-white">
-                    Job overview
-                  </h3>
-
-                  <div className="mt-4 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
-                    <div className="flex items-start gap-3">
-                      <Banknote size={17} className="text-violet-400" />
-
-                      <div>
-                        <p className="text-xs text-slate-500">Salary</p>
-
-                        <p className="mt-1 text-sm text-slate-200">
-                          {selectedJob.salary}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3">
-                      <BriefcaseBusiness
-                        size={17}
-                        className="text-violet-400"
-                      />
-
-                      <div>
-                        <p className="text-xs text-slate-500">
-                          Employment type
-                        </p>
-
-                        <p className="mt-1 text-sm text-slate-200">
-                          {selectedJob.jobType}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3">
-                      <Clock3 size={17} className="text-violet-400" />
-
-                      <div>
-                        <p className="text-xs text-slate-500">Work mode</p>
-
-                        <p className="mt-1 text-sm text-slate-200">
-                          {selectedJob.workMode}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3">
-                      <CalendarDays size={17} className="text-violet-400" />
-
-                      <div>
-                        <p className="text-xs text-slate-500">Date posted</p>
-
-                        <p className="mt-1 text-sm text-slate-200">
-                          {selectedJob.postedAt}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-
-                {/* DESCRIPTION */}
-
-                <section className="mt-6 border-t border-white/[0.08] pt-5">
-                  <h3 className="text-sm font-semibold text-white">
-                    Full job description
-                  </h3>
-
-                  <p className="mt-3 whitespace-pre-line text-sm leading-7 text-slate-400">
-                    {selectedJob.description}
-                  </p>
-                </section>
-
-                {/* RESPONSIBILITIES */}
-
-                {selectedJob.responsibilities.length > 0 && (
-                  <section className="mt-6">
-                    <h3 className="text-sm font-semibold text-white">
-                      Key responsibilities
-                    </h3>
-
-                    <ul className="mt-3 space-y-3">
-                      {selectedJob.responsibilities.map((item, index) => (
-                        <li
-                          key={index}
-                          className="flex items-start gap-2.5 text-sm leading-6 text-slate-400"
-                        >
-                          <CheckCircle2
-                            size={15}
-                            className="mt-1 shrink-0 text-violet-400"
-                          />
-                          {item}
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-
-                {/* REQUIREMENTS */}
-
-                {selectedJob.requirements.length > 0 && (
-                  <section className="mt-6">
-                    <h3 className="text-sm font-semibold text-white">
-                      Requirements
-                    </h3>
-
-                    <ul className="mt-3 space-y-3">
-                      {selectedJob.requirements.map((item, index) => (
-                        <li
-                          key={index}
-                          className="flex items-start gap-2.5 text-sm leading-6 text-slate-400"
-                        >
-                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-violet-400" />
-                          {item}
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-
-                {/* SKILLS */}
-
-                {selectedJob.skills.length > 0 && (
-                  <section className="mt-6">
-                    <h3 className="text-sm font-semibold text-white">
-                      Job requirements / skills
-                    </h3>
-
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {selectedJob.skills.map((skill, index) => (
-                        <span
-                          key={index}
-                          className="rounded-md border border-violet-500/20 bg-violet-500/[0.08] px-3 py-1.5 text-xs text-violet-300"
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  </section>
-                )}
-
-                {/* SOURCE */}
-
-                <section className="mt-6 rounded-lg border border-white/[0.07] bg-[#0b0c16] p-4">
-                  <p className="text-[11px] text-slate-500">
-                    Job listing source
-                  </p>
-
-                  <p className="mt-1 text-sm font-semibold text-slate-200">
-                    {selectedJob.source}
-                  </p>
-                </section>
-              </div>
-            </div>
-          )}
+          {/* Desktop: details stay on screen while the list scrolls */}
+          <aside
+            key={selectedJob.id}
+            className={`${card} sticky top-20 hidden max-h-[calc(100dvh-6rem)] min-w-0 overflow-y-auto [scrollbar-width:thin] xl:block`}
+          >
+            <JobDetails
+              job={selectedJob}
+              saved={savedJobs.includes(selectedJob.id)}
+              onToggleSave={() => toggleSaveJob(selectedJob.id)}
+            />
+          </aside>
         </div>
       )}
 
-      {/* PAGINATION */}
-
-      {filteredJobs.length > 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-          <button
-            type="button"
-            onClick={handlePreviousPage}
-            disabled={currentPage === 1 || loading}
-            className="flex h-10 items-center gap-1 rounded-lg border border-white/10 px-3 text-sm text-slate-300 transition hover:border-violet-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronLeft size={16} />
-            Previous
-          </button>
-
-          {(() => {
-            const cachedPages = Object.keys(pageCache).map(Number);
-            const highestCachedPage = Math.max(1, ...cachedPages);
-            const lastVisiblePage = pageCache[highestCachedPage]?.nextToken
-              ? highestCachedPage + 1
-              : highestCachedPage;
-            const firstVisiblePage = Math.max(
-              1,
-              Math.min(currentPage - 1, lastVisiblePage - 2),
-            );
-            const pages = Array.from(
-              { length: Math.min(3, lastVisiblePage) },
-              (_, index) => firstVisiblePage + index,
-            ).filter((page) => page <= lastVisiblePage);
-
-            return (
-              <>
-                {pages.map((page) => (
-                  <button
-                    key={page}
-                    type="button"
-                    onClick={() => handlePageClick(page)}
-                    disabled={loading}
-                    aria-current={currentPage === page ? "page" : undefined}
-                    className={`h-10 min-w-10 rounded-lg border px-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                      currentPage === page
-                        ? "border-violet-500 bg-violet-600 text-white"
-                        : "border-white/10 text-slate-300 hover:border-violet-500 hover:text-white"
-                    }`}
-                  >
-                    {page}
-                  </button>
-                ))}
-
-                {lastVisiblePage > pages[pages.length - 1] && (
-                  <MoreHorizontal size={18} className="text-slate-500" />
-                )}
-              </>
-            );
-          })()}
-
-          <button
-            type="button"
-            onClick={handleNextPage}
-            disabled={
-              loading || (!pageCache[currentPage]?.nextToken && !nextPageToken)
-            }
-            className="flex h-10 items-center gap-1 rounded-lg border border-white/10 px-3 text-sm text-slate-300 transition hover:border-violet-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            More
-            <MoreHorizontal size={15} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleNextPage}
-            disabled={
-              loading || (!pageCache[currentPage]?.nextToken && !nextPageToken)
-            }
-            className="flex h-10 items-center gap-1 rounded-lg border border-white/10 px-3 text-sm text-slate-300 transition hover:border-violet-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Next
-            <ChevronRight size={16} />
-          </button>
-        </div>
-      )}
-
-      {/* EMPTY STATE */}
-
-      {!loading && !error && filteredJobs.length === 0 && (
-        <div className={`${panel} px-5 py-16 text-center`}>
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03]">
-            <Search size={25} className="text-slate-400" />
+      {/* Phones: panel from the bottom. Tablets: panel on the right.
+          <dialog> is a built-in HTML popup: Escape closes it, and it keeps the keyboard focus inside. */}
+      <dialog
+        ref={detailsPanel}
+        aria-label="Job details"
+        onClick={(e) => {
+          // a click on the dialog itself (not on its content) is a click on the dark background
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+        className="fixed inset-x-0 top-auto bottom-0 h-[90dvh] max-h-none w-full max-w-none overflow-hidden rounded-t-2xl border border-white/10 bg-ink-900 text-slate-300 backdrop:bg-black/60 sm:top-0 sm:left-auto sm:h-dvh sm:w-[32rem] sm:rounded-none"
+      >
+        <div className="flex h-full flex-col">
+          <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3 sm:px-6">
+            <p className="text-sm font-semibold text-white">Job details</p>
+            <button
+              type="button"
+              onClick={() => detailsPanel.current?.close()}
+              aria-label="Close job details"
+              className="rounded-lg p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"
+            >
+              <X size={18} />
+            </button>
           </div>
 
-          <h3 className="mt-4 font-semibold text-white">No jobs found</h3>
+          <div className="flex-1 overflow-y-auto overscroll-contain">
+            {selectedJob && (
+              <JobDetails
+                key={selectedJob.id}
+                job={selectedJob}
+                saved={savedJobs.includes(selectedJob.id)}
+                onToggleSave={() => toggleSaveJob(selectedJob.id)}
+              />
+            )}
+          </div>
+        </div>
+      </dialog>
 
+      {/* ---------- Pagination ---------- */}
+      {filteredJobs.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          lastPage={lastPage}
+          loading={loading}
+          onPageChange={changePage}
+        />
+      )}
+
+      {/* ---------- Empty ---------- */}
+      {!loading && !error && filteredJobs.length === 0 && (
+        <div
+          className={`${card} flex flex-col items-center px-5 py-16 text-center`}
+        >
+          <span className="flex size-14 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-300">
+            <Search size={24} />
+          </span>
+          <h3 className="mt-4 font-semibold text-white">
+            {showSavedOnly ? "No saved jobs on this page" : "No jobs found"}
+          </h3>
           <p className="mt-2 text-sm text-slate-400">
-            We couldn't find jobs matching your search.
+            {showSavedOnly
+              ? "Use the bookmark icon on a job to save it."
+              : "We couldn't find jobs matching your search."}
           </p>
-
           <button
+            type="button"
             onClick={() => {
               setKeyword("");
               setLocation("");
@@ -985,10 +644,9 @@ export default function FindJobs() {
               setJobType("All");
               setShowSavedOnly(false);
             }}
-            className="mt-5 text-sm font-semibold text-violet-400"
+            className={`${btnSecondary} mt-5`}
           >
-            <X size={14} className="mr-1 inline" />
-            Clear filters
+            <X size={14} /> Clear filters
           </button>
         </div>
       )}

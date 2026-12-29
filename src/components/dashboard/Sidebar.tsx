@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from "react";
-import { NavLink, useLocation } from "react-router-dom";
-import { ChevronDown, ChevronRight, Plus, X, LogOut } from "lucide-react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { ChevronDown, ChevronRight, Plus, X, LogOut, UserRound } from "lucide-react";
 import logo from "../../assets/logo-mark-opt.png";
 import {
   ALL_CATEGORIES,
@@ -8,6 +8,8 @@ import {
   QUICK_ACTIONS,
   type NavCategory,
 } from "./navigation";
+import ProfileAvatar from "./shared/ProfileAvatar";
+import { getProfile } from "./shared/sampleData";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 /*
@@ -51,6 +53,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const { pathname } = useLocation();
+  const profile = getProfile();
 
   const [openId, setOpenId] = useState<string | null>(null); // category whose pages are showing
   const [menuTop, setMenuTop] = useState(0); // desktop: how far from the top the hover menu appears
@@ -296,13 +299,15 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
             onClick={() => setIsOpen(!isOpen)}
             className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition hover:bg-white/[0.06]"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 to-fuchsia-500 text-sm font-bold text-white">
-              PS
-            </span>
+            <ProfileAvatar
+              fullName={profile.fullName}
+              photo={profile.photo}
+              className="size-9 text-sm"
+            />
 
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold text-white">
-                Priya Sharma
+                {profile.fullName}
               </span>
               <span className="block truncate text-xs text-slate-500">
                 Pro plan · 5 days left
@@ -320,11 +325,28 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
             <div className="absolute bottom-full left-3 right-3 z-50 mb-2 overflow-hidden rounded-xl border border-white/10 bg-ink-800 shadow-2xl shadow-black/30">
               {/* User Info */}
               <div className="border-b border-white/10 px-3 py-3">
-                <p className="text-sm font-semibold text-white">Priya Sharma</p>
+                <p className="truncate text-sm font-semibold text-white">
+                  {profile.fullName}
+                </p>
 
                 <p className="mt-1 text-xs text-slate-500">
                   Manage your account
                 </p>
+              </div>
+
+              {/* View profile */}
+              <div className="border-b border-white/10 p-2">
+                <Link
+                  to="/dashboard/profile"
+                  onClick={() => {
+                    setIsOpen(false);
+                    onClose();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+                >
+                  <UserRound size={17} />
+                  View profile
+                </Link>
               </div>
 
               {/* Logout */}
